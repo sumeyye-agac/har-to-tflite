@@ -73,7 +73,7 @@ def write_summary(config: dict[str, Any]) -> tuple[Path, Path]:
     if host_rows:
         for row in host_rows:
             lines.append(
-                f"- {row.get('variant')}: status={row.get('status')} mean_ms={row.get('mean_ms')} reason={row.get('reason','')}"
+                f"- {row.get('variant')}: status={row.get('status')} median_ms={row.get('p50_ms')} runs={row.get('num_runs')} reason={row.get('reason','')}"
             )
     else:
         lines.append("- no host benchmark output found")
@@ -97,7 +97,7 @@ def write_summary(config: dict[str, Any]) -> tuple[Path, Path]:
 def _results_table(export_manifest: dict[str, Any], host_rows: list[dict[str, Any]]) -> list[str]:
     host_by_variant = {row.get("variant"): row for row in host_rows if row.get("status") == "ok"}
     lines = [
-        "| variant | size (KB) | host CPU mean latency (ms) | test macro-F1 | test accuracy |",
+        "| variant | size (KB) | host CPU median latency (ms) | test macro-F1 | test accuracy |",
         "|---|---|---|---|---|",
     ]
     for name, info in export_manifest.get("variants", {}).items():
@@ -107,11 +107,18 @@ def _results_table(export_manifest: dict[str, Any], host_rows: list[dict[str, An
         host = host_by_variant.get(name, {})
         size_kb = f"{int(info.get('size_bytes', 0)) / 1024:.1f}"
         lines.append(
-            f"| {name} | {size_kb} | {host.get('mean_ms') or 'n/a'} | {host.get('test_macro_f1') or 'n/a'} | {host.get('test_accuracy') or 'n/a'} |"
+            f"| {name} | {size_kb} | {_fixed(host.get('p50_ms'))} | {_fixed(host.get('test_macro_f1'))} | {_fixed(host.get('test_accuracy'))} |"
         )
     if len(lines) == 2:
         lines.append("| no export manifest found | | | | |")
     return lines
+
+
+def _fixed(value: Any, decimals: int = 4) -> str:
+    try:
+        return f"{float(value):.{decimals}f}"
+    except (TypeError, ValueError):
+        return "n/a"
 
 
 def _machine_lines(machine: dict[str, Any]) -> list[str]:
@@ -148,7 +155,7 @@ def _best_latency(rows: list[dict[str, Any]]) -> float | None:
         if row.get("status") != "ok":
             continue
         try:
-            values.append(float(row.get("mean_ms", 0.0)))
+            values.append(float(row.get("p50_ms", 0.0)))
         except (TypeError, ValueError):
             continue
     if not values:

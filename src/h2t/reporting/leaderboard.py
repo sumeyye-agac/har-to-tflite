@@ -46,7 +46,7 @@ def _best_latency(rows: list[dict[str, Any]]) -> float | None:
         if row.get("status") != "ok":
             continue
         try:
-            values.append(float(row.get("mean_ms", 0.0)))
+            values.append(float(row.get("p50_ms", 0.0)))
         except (TypeError, ValueError):
             continue
     return min(values) if values else None

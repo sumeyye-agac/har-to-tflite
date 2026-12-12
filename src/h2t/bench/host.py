@@ -67,9 +67,9 @@ def benchmark_host(config: dict[str, Any], dataset: dict[str, Any], manifest: di
                 {
                     "variant": variant,
                     "status": "ok",
-                    "mean_ms": round(float(np.mean(timings_ms)), 4),
-                    "p50_ms": round(float(np.percentile(timings_ms, 50)), 4),
-                    "p90_ms": round(float(np.percentile(timings_ms, 90)), 4),
+                    "mean_ms": round(float(np.mean(timings_ms)), 6),
+                    "p50_ms": round(float(np.percentile(timings_ms, 50)), 6),
+                    "p90_ms": round(float(np.percentile(timings_ms, 90)), 6),
                     "num_runs": len(timings_ms),
                     "threads": threads,
                     "test_accuracy": test_accuracy,

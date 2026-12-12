@@ -66,6 +66,6 @@ def test_summary_has_results_table_and_machine(tmp_path: Path) -> None:
     )
     cfg = {"paths": {"artifacts_dir": str(artifacts), "results_dir": str(results)}}
     content = write_summary(cfg)[0].read_text(encoding="utf-8")
-    assert "| fp32 | 2.0 | 0.5 | 0.88 | 0.9 |" in content
+    assert "| fp32 | 2.0 | 0.5000 | 0.8800 | 0.9000 |" in content
     assert "| int8 | n/a |" in content
     assert "- cpu: Test CPU" in content
