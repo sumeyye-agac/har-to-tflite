@@ -76,3 +76,34 @@ def write_git_revision(path: str | Path) -> Path:
         rev = "unknown"
     p.write_text(rev + "\n", encoding="utf-8")
     return p
+
+
+def machine_info() -> dict[str, str]:
+    cpu = platform.processor() or platform.machine()
+    if sys.platform == "darwin":
+        try:
+            cpu = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True, timeout=5).strip() or cpu
+        except Exception:
+            pass
+    info = {
+        "cpu": cpu,
+        "os": platform.platform(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+    }
+    try:
+        import tensorflow as tf
+
+        info["tensorflow"] = tf.__version__
+    except Exception:
+        info["tensorflow"] = "not installed"
+    return info
+
+
+def write_machine_info(path: str | Path) -> Path:
+    import json
+
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(machine_info(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return p

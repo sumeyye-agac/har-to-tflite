@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from h2t.training.metrics import classification_accuracy, macro_f1
 from h2t.utils.paths import ensure_dir
 
 
@@ -59,6 +60,9 @@ def benchmark_host(config: dict[str, Any], dataset: dict[str, Any], manifest: di
                 elapsed_ms = (perf_counter() - start) * 1000.0
                 timings_ms.append(elapsed_ms)
 
+            test_accuracy, test_macro_f1 = _evaluate_quality(
+                interpreter, input_detail, x_test, dataset.get("y_test"), int(dataset.get("num_classes", 0))
+            )
             rows.append(
                 {
                     "variant": variant,
@@ -68,6 +72,8 @@ def benchmark_host(config: dict[str, Any], dataset: dict[str, Any], manifest: di
                     "p90_ms": round(float(np.percentile(timings_ms, 90)), 4),
                     "num_runs": len(timings_ms),
                     "threads": threads,
+                    "test_accuracy": test_accuracy,
+                    "test_macro_f1": test_macro_f1,
                     "reason": f"runtime={runtime_name}",
                 }
             )
@@ -101,6 +107,22 @@ def _prepare_sample(
     return sample
 
 
+def _evaluate_quality(interpreter, input_detail: dict[str, Any], x_test: np.ndarray, y_test, num_classes: int) -> tuple[Any, Any]:
+    """Run the whole test set through the TFLite model and return (accuracy, macro-F1)."""
+    if y_test is None or num_classes <= 0:
+        return "", ""
+    output_idx = interpreter.get_output_details()[0]["index"]
+    shape = tuple(input_detail["shape"])
+    predictions = np.empty(x_test.shape[0], dtype=np.int32)
+    for index in range(x_test.shape[0]):
+        sample = _prepare_sample(x_test, shape, input_detail["dtype"], input_detail, index=index)
+        interpreter.set_tensor(input_detail["index"], sample)
+        interpreter.invoke()
+        predictions[index] = int(np.argmax(interpreter.get_tensor(output_idx)))
+    y_true = np.asarray(y_test)
+    return round(classification_accuracy(y_true, predictions), 4), round(macro_f1(y_true, predictions, num_classes), 4)
+
+
 def _stub_row(variant: str, reason: str) -> dict[str, Any]:
     return {
         "variant": variant,
@@ -110,6 +132,8 @@ def _stub_row(variant: str, reason: str) -> dict[str, Any]:
         "p90_ms": 0.0,
         "num_runs": 0,
         "threads": 0,
+        "test_accuracy": "",
+        "test_macro_f1": "",
         "reason": reason,
     }
 
@@ -139,7 +163,18 @@ def _write_rows(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
-            fieldnames=["variant", "status", "mean_ms", "p50_ms", "p90_ms", "num_runs", "threads", "reason"],
+            fieldnames=[
+                "variant",
+                "status",
+                "mean_ms",
+                "p50_ms",
+                "p90_ms",
+                "num_runs",
+                "threads",
+                "test_accuracy",
+                "test_macro_f1",
+                "reason",
+            ],
         )
         writer.writeheader()
         writer.writerows(rows)

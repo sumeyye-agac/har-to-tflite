@@ -50,3 +50,22 @@ def test_summary_includes_status_and_artifact_flags(tmp_path: Path) -> None:
     assert "complete_artifacts_present: True" in content
     assert "best_host_ms: 1.2" in content
     assert leaderboard_path.exists()
+
+
+def test_summary_has_results_table_and_machine(tmp_path: Path) -> None:
+    artifacts = tmp_path / "artifacts"
+    results = tmp_path / "results"
+    artifacts.mkdir()
+    results.mkdir()
+    write_json(artifacts / "export_manifest.json", {"variants": {"fp32": {"status": "ok", "size_bytes": 2048}, "int8": {"status": "failed", "size_bytes": 0}}})
+    write_json(results / "machine.json", {"cpu": "Test CPU", "python": "3.11.0", "tensorflow": "2.0.0"})
+    (results / "bench_host.csv").write_text(
+        "variant,status,mean_ms,p50_ms,p90_ms,num_runs,threads,test_accuracy,test_macro_f1,reason\n"
+        "fp32,ok,0.5,0.5,0.6,20,1,0.9,0.88,runtime=tensorflow\n",
+        encoding="utf-8",
+    )
+    cfg = {"paths": {"artifacts_dir": str(artifacts), "results_dir": str(results)}}
+    content = write_summary(cfg)[0].read_text(encoding="utf-8")
+    assert "| fp32 | 2.0 | 0.5 | 0.88 | 0.9 |" in content
+    assert "| int8 | n/a |" in content
+    assert "- cpu: Test CPU" in content

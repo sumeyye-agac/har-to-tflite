@@ -28,6 +28,12 @@ def write_summary(config: dict[str, Any]) -> tuple[Path, Path]:
         *([f"WARNING: fallback used: {'; '.join(fallback_notes)}", ""] if fallback_notes else []),
         "# har-to-tflite summary",
         "",
+        "## Results",
+        *_results_table(export_manifest, host_rows),
+        "",
+        "## Machine",
+        *_machine_lines(_read_json_if_exists(results_dir / "machine.json")),
+        "",
         "## Run status",
         f"- complete_artifacts_present: {complete}",
         f"- best_host_ms: {best_host if best_host is not None else 'n/a'}",
@@ -86,6 +92,32 @@ def write_summary(config: dict[str, Any]) -> tuple[Path, Path]:
 
     update_leaderboard(leaderboard_path, train_metrics, export_manifest, host_rows, android_rows)
     return summary_path, leaderboard_path
+
+
+def _results_table(export_manifest: dict[str, Any], host_rows: list[dict[str, Any]]) -> list[str]:
+    host_by_variant = {row.get("variant"): row for row in host_rows if row.get("status") == "ok"}
+    lines = [
+        "| variant | size (KB) | host CPU mean latency (ms) | test macro-F1 | test accuracy |",
+        "|---|---|---|---|---|",
+    ]
+    for name, info in export_manifest.get("variants", {}).items():
+        if info.get("status") != "ok":
+            lines.append(f"| {name} | n/a | n/a | n/a | n/a ({info.get('status', 'missing')}) |")
+            continue
+        host = host_by_variant.get(name, {})
+        size_kb = f"{int(info.get('size_bytes', 0)) / 1024:.1f}"
+        lines.append(
+            f"| {name} | {size_kb} | {host.get('mean_ms') or 'n/a'} | {host.get('test_macro_f1') or 'n/a'} | {host.get('test_accuracy') or 'n/a'} |"
+        )
+    if len(lines) == 2:
+        lines.append("| no export manifest found | | | | |")
+    return lines
+
+
+def _machine_lines(machine: dict[str, Any]) -> list[str]:
+    if not machine:
+        return ["- unknown"]
+    return [f"- {key}: {machine[key]}" for key in ("cpu", "os", "python", "tensorflow", "numpy") if key in machine]
 
 
 def _fallback_notes(data_summary: dict[str, Any], train_metrics: dict[str, Any]) -> list[str]:
