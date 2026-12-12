@@ -23,6 +23,9 @@ ml = [
 tflite = [
   "tflite-runtime"
 ]
+dev = [
+  "pytest==9.2.0"
+]
 
 [project.scripts]
 h2t = "h2t.cli:main"
