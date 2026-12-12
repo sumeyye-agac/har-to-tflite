@@ -4,11 +4,22 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
 
-Train a tiny HAR classifier and export reproducible TensorFlow Lite variants (`fp32`, `fp16`, `int8`, `drq`) with host and Android benchmarks.
+Train a tiny HAR classifier and export reproducible TensorFlow Lite variants (`fp32`, `fp16`, `int8`, `drq`) with a host CPU benchmark. The Android benchmark is an optional command that has not been run yet, so there are no Android results.
 
-## Project status
+## Results
 
-This repository is under active development. APIs, configs, and benchmark outputs may change until the first stable release.
+The model is a small 1D CNN. It uses the raw 128x9 inertial signals of UCI HAR with the official subject-wise train/test split. About 20% of the training subjects are held out for validation, and training stops early on validation loss.
+
+Run with `configs/default.yaml` on Apple M3 Pro (macOS, Python 3.11.5, TensorFlow 2.22.0, 1 CPU thread). Macro-F1 and accuracy are measured on the official test set (2947 windows) with each exported `.tflite` file.
+
+| variant | size (KB) | host CPU mean latency (ms) | test macro-F1 | test accuracy |
+|---|---|---|---|---|
+| fp32 | 27.7 | 0.0115 | 0.9073 | 0.907 |
+| fp16 | 18.6 | 0.0111 | 0.9073 | 0.907 |
+| int8 | 15.3 | 0.0055 | 0.9074 | 0.907 |
+| drq | 15.7 | 0.0080 | 0.9076 | 0.9074 |
+
+Latency is the mean of 20 single-window runs, so it is small and noisy. The full report is in `results/summary.md`.
 
 ## Quickstart
 
@@ -18,12 +29,15 @@ h2t run-all --config configs/smoke.yaml
 cat results/summary.md
 ```
 
-`configs/smoke.yaml` is CPU-only and offline-safe (synthetic data), and completes quickly.
+`configs/smoke.yaml` is CPU-only and offline (synthetic data), and completes quickly. It is the only config that turns on the synthetic-data and stub-model fallbacks; the summary then starts with a `WARNING: fallback used` line.
+
+For the real run, install TensorFlow (`pip install -e '.[ml]'`) and use `configs/default.yaml`. It downloads UCI HAR and stops with an error if the download or TensorFlow is missing.
 
 ## Why this repo
 
 - End-to-end CLI: data -> train -> export -> bench -> report
-- Robust fallbacks: pipeline finishes even without internet, TensorFlow, ADB, device, or benchmark binary
+- No silent fallbacks: a missing dataset or TensorFlow stops the run, unless a config opts in (`dataset.synthetic_fallback`, `training.allow_stub_training`)
+- Missing ADB, device, or benchmark binary only affects the optional Android benchmark, which then writes a stub CSV with the reason
 - Reproducibility output: `results/env.txt`, deterministic seeds, structured manifests/CSVs
 
 ## Quantization modes
@@ -66,7 +80,7 @@ artifacts/
   train_metrics.json
   export_manifest.json
   models/
-    student.keras | student_stub.npz
+    student.keras
   tflite/
     model_fp32.tflite
     model_fp16.tflite
@@ -102,10 +116,10 @@ See:
 - `scripts/android/README_android_bench.md`
 - `scripts/android/build_or_get_benchmark_model.md`
 
-## Common bottlenecks & auto-fallbacks
+## Common problems
 
-- Dataset download blocked/offline: auto-fallback to synthetic HAR-like dataset
-- TensorFlow missing: deterministic centroid-model training + stub export/bench manifests
+- Dataset download blocked/offline: the run stops with an error (set `dataset.synthetic_fallback=true` to use synthetic data)
+- TensorFlow missing: the run stops with an error (set `training.allow_stub_training=true` for a centroid stub model)
 - Full int8 conversion fails: DRQ fallback is exported and reason is recorded
 - ADB/device/binary missing: Android benchmark writes stub CSV and pipeline continues
 - Android output parse variance: multiple regex patterns + raw log capture to `results/android_raw/`
@@ -129,7 +143,6 @@ PYTHONPATH=tests/stubs:. pytest -q
 
 ## Roadmap
 
-- Optional distillation flow from teacher to tiny student
 - Better per-op profiling summaries for TFLite backends
 - Device matrix leaderboard export for multi-phone comparisons
 
