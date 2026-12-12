@@ -1,12 +1,12 @@
 # har-to-tflite summary
 
 ## Results
-| variant | size (KB) | host CPU mean latency (ms) | test macro-F1 | test accuracy |
+| variant | size (KB) | host CPU median latency (ms) | test macro-F1 | test accuracy |
 |---|---|---|---|---|
-| drq | 15.7 | 0.008 | 0.9076 | 0.9074 |
-| fp16 | 18.6 | 0.0111 | 0.9073 | 0.907 |
-| fp32 | 27.7 | 0.0115 | 0.9073 | 0.907 |
-| int8 | 15.3 | 0.0055 | 0.9074 | 0.907 |
+| drq | 15.7 | 0.0076 | 0.9076 | 0.9074 |
+| fp16 | 18.6 | 0.0110 | 0.9073 | 0.9070 |
+| fp32 | 27.7 | 0.0109 | 0.9073 | 0.9070 |
+| int8 | 15.3 | 0.0055 | 0.9041 | 0.9036 |
 
 ## Machine
 - cpu: Apple M3 Pro
@@ -46,10 +46,10 @@
 - int8: status=ok size=15632 reason=
 
 ## Host Benchmark
-- fp32: status=ok mean_ms=0.0115 reason=runtime=tensorflow
-- fp16: status=ok mean_ms=0.0111 reason=runtime=tensorflow
-- int8: status=ok mean_ms=0.0055 reason=runtime=tensorflow
-- drq: status=ok mean_ms=0.008 reason=runtime=tensorflow
+- drq: status=ok median_ms=0.007583 runs=2000 reason=runtime=tensorflow
+- fp16: status=ok median_ms=0.011042 runs=2000 reason=runtime=tensorflow
+- fp32: status=ok median_ms=0.010917 runs=2000 reason=runtime=tensorflow
+- int8: status=ok median_ms=0.0055 runs=2000 reason=runtime=tensorflow
 
 ## Android Benchmark
 - none: status=stub mean_ms=0.0 reason=adb_missing

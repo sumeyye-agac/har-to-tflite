@@ -12,14 +12,14 @@ The model is a small 1D CNN. It uses the raw 128x9 inertial signals of UCI HAR w
 
 Run with `configs/default.yaml` on Apple M3 Pro (macOS, Python 3.11.5, TensorFlow 2.22.0, 1 CPU thread). Macro-F1 and accuracy are measured on the official test set (2947 windows) with each exported `.tflite` file.
 
-| variant | size (KB) | host CPU mean latency (ms) | test macro-F1 | test accuracy |
+| variant | size (KB) | host CPU median latency (ms) | test macro-F1 | test accuracy |
 |---|---|---|---|---|
-| fp32 | 27.7 | 0.0115 | 0.9073 | 0.907 |
-| fp16 | 18.6 | 0.0111 | 0.9073 | 0.907 |
-| int8 | 15.3 | 0.0055 | 0.9074 | 0.907 |
-| drq | 15.7 | 0.0080 | 0.9076 | 0.9074 |
+| fp32 | 27.7 | 0.0109 | 0.9073 | 0.9070 |
+| fp16 | 18.6 | 0.0110 | 0.9073 | 0.9070 |
+| int8 | 15.3 | 0.0055 | 0.9041 | 0.9036 |
+| drq | 15.7 | 0.0076 | 0.9076 | 0.9074 |
 
-Latency is the mean of 20 single-window runs, so it is small and noisy. The full report is in `results/summary.md`.
+Latency is the median of 2000 timed single-window runs after 100 warm-up runs (1 CPU thread). The `int8` model is calibrated with 128 training windows chosen at random with a fixed seed. The full report is in `results/summary.md`.
 
 ## Quickstart
 

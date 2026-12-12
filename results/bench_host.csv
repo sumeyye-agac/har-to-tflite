@@ -1,5 +1,5 @@
 variant,status,mean_ms,p50_ms,p90_ms,num_runs,threads,test_accuracy,test_macro_f1,reason
-fp32,ok,0.0115,0.0114,0.0117,20,1,0.907,0.9073,runtime=tensorflow
-fp16,ok,0.0111,0.0111,0.0112,20,1,0.907,0.9073,runtime=tensorflow
-int8,ok,0.0055,0.0055,0.0056,20,1,0.907,0.9074,runtime=tensorflow
-drq,ok,0.008,0.0077,0.0086,20,1,0.9074,0.9076,runtime=tensorflow
+drq,ok,0.00769,0.007583,0.007958,2000,1,0.9074,0.9076,runtime=tensorflow
+fp16,ok,0.011215,0.011042,0.01175,2000,1,0.907,0.9073,runtime=tensorflow
+fp32,ok,0.011019,0.010917,0.011129,2000,1,0.907,0.9073,runtime=tensorflow
+int8,ok,0.005564,0.0055,0.005625,2000,1,0.9036,0.9041,runtime=tensorflow

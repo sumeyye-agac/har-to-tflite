@@ -23,8 +23,8 @@ bench:
   host:
     enabled: true
     threads: 1
-    warmup_runs: 5
-    num_runs: 20
+    warmup_runs: 100
+    num_runs: 2000
   android:
     enabled: true
     serial: ''
