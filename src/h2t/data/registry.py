@@ -21,7 +21,14 @@ def load_dataset(config: dict[str, Any], logger: logging.Logger) -> dict[str, An
         try:
             dataset = load_uci_har(data_dir=data_dir, force_download=force_download, logger=logger)
             logger.info("Loaded UCI HAR dataset: train=%s test=%s", dataset.x_train.shape, dataset.x_test.shape)
-            return _as_payload(dataset.x_train, dataset.y_train, dataset.x_test, dataset.y_test, dataset.source)
+            return _as_payload(
+                dataset.x_train,
+                dataset.y_train,
+                dataset.x_test,
+                dataset.y_test,
+                dataset.source,
+                subjects_train=dataset.subjects_train,
+            )
         except UCIHARDownloadError as exc:
             if not data_cfg.get("synthetic_fallback", True):
                 raise
@@ -37,7 +44,14 @@ def load_dataset(config: dict[str, Any], logger: logging.Logger) -> dict[str, An
     return _as_payload(synthetic.x_train, synthetic.y_train, synthetic.x_test, synthetic.y_test, synthetic.source)
 
 
-def _as_payload(x_train: np.ndarray, y_train: np.ndarray, x_test: np.ndarray, y_test: np.ndarray, source: str) -> dict[str, Any]:
+def _as_payload(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_test: np.ndarray,
+    y_test: np.ndarray,
+    source: str,
+    subjects_train: np.ndarray | None = None,
+) -> dict[str, Any]:
     classes = int(max(y_train.max(initial=0), y_test.max(initial=0)) + 1)
     return {
         "x_train": x_train,
@@ -47,4 +61,5 @@ def _as_payload(x_train: np.ndarray, y_train: np.ndarray, x_test: np.ndarray, y_
         "input_shape": tuple(x_train.shape[1:]),
         "num_classes": classes,
         "source": source,
+        "subjects_train": subjects_train,
     }
