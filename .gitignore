@@ -16,7 +16,12 @@ dist/
 # Project outputs (generated at repository root)
 /data/
 /artifacts/
-/results/
+/results/*
+!/results/summary.md
+!/results/bench_host.csv
+!/results/leaderboard.csv
+!/results/machine.json
+!/results/config_effective.yaml
 
 # OS/editor
 .DS_Store
