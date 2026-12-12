@@ -23,7 +23,9 @@ def write_summary(config: dict[str, Any]) -> tuple[Path, Path]:
     best_android = _best_latency(android_rows)
     complete = bool(data_summary and train_metrics and export_manifest)
 
+    fallback_notes = _fallback_notes(data_summary, train_metrics)
     lines = [
+        *([f"WARNING: fallback used: {'; '.join(fallback_notes)}", ""] if fallback_notes else []),
         "# har-to-tflite summary",
         "",
         "## Run status",
@@ -82,6 +84,15 @@ def write_summary(config: dict[str, Any]) -> tuple[Path, Path]:
 
     update_leaderboard(leaderboard_path, train_metrics, export_manifest, host_rows, android_rows)
     return summary_path, leaderboard_path
+
+
+def _fallback_notes(data_summary: dict[str, Any], train_metrics: dict[str, Any]) -> list[str]:
+    notes: list[str] = []
+    if data_summary.get("fallback"):
+        notes.append(str(data_summary["fallback"]))
+    if train_metrics.get("backend") == "numpy_stub":
+        notes.append("centroid stub model trained because TensorFlow is missing (not a real CNN)")
+    return notes
 
 
 def _read_json_if_exists(path: Path) -> dict[str, Any]:

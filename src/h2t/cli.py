@@ -76,6 +76,14 @@ def main(argv: list[str] | None = None) -> int:
     logger = setup_logging(Path(config["paths"]["results_dir"]) / "run.log")
     _write_repro_metadata(config, logger)
 
+    try:
+        return _dispatch(args, config, logger)
+    except Exception as exc:
+        logger.error("Run stopped: %s", exc)
+        return 1
+
+
+def _dispatch(args: argparse.Namespace, config: dict[str, Any], logger) -> int:
     command = args.command
     if command == "data":
         return _run_data(config, logger)
@@ -193,6 +201,8 @@ def _safe_train(config: dict[str, Any], dataset: dict[str, Any], logger) -> dict
     try:
         return train_pipeline(config, dataset, logger)
     except Exception as exc:
+        if not _stub_allowed(config):
+            raise
         logger.exception("Training failed, writing stub metrics: %s", exc)
         artifacts_dir = ensure_dir(config["paths"]["artifacts_dir"])
         payload = {
@@ -212,6 +222,8 @@ def _safe_export(config: dict[str, Any], dataset: dict[str, Any], train_result: 
     try:
         return export_tflite_variants(config, dataset, train_result, logger)
     except Exception as exc:
+        if not _stub_allowed(config):
+            raise
         logger.exception("Export failed, writing stub manifest: %s", exc)
         artifacts_dir = ensure_dir(config["paths"]["artifacts_dir"])
         payload = {
@@ -232,10 +244,16 @@ def _safe_export(config: dict[str, Any], dataset: dict[str, Any], train_result: 
         return payload
 
 
+def _stub_allowed(config: dict[str, Any]) -> bool:
+    return bool(config.get("training", {}).get("allow_stub_training", False))
+
+
 def _load_data_with_failsafe(config: dict[str, Any], logger) -> dict[str, Any]:
     try:
         return load_dataset(config, logger)
     except Exception as exc:
+        if not bool(config.get("dataset", {}).get("synthetic_fallback", False)):
+            raise
         logger.exception("Dataset load failed, switching to synthetic fallback: %s", exc)
         synth = generate_synthetic_har(seed=int(config.get("seed", 1337)), train_samples=512, test_samples=128)
         return {
@@ -246,6 +264,7 @@ def _load_data_with_failsafe(config: dict[str, Any], logger) -> dict[str, Any]:
             "input_shape": tuple(synth.x_train.shape[1:]),
             "num_classes": int(synth.y_train.max(initial=0) + 1),
             "source": "synthetic_fallback_on_error",
+            "fallback": f"synthetic data used because the dataset failed to load ({exc})",
         }
 
 
@@ -264,6 +283,7 @@ def _write_data_summary(config: dict[str, Any], dataset: dict[str, Any], logger)
     artifacts_dir = ensure_dir(config["paths"]["artifacts_dir"])
     summary = {
         "source": dataset["source"],
+        "fallback": dataset.get("fallback", ""),
         "x_train_shape": list(dataset["x_train"].shape),
         "x_test_shape": list(dataset["x_test"].shape),
         "num_classes": dataset["num_classes"],

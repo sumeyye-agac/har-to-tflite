@@ -27,6 +27,11 @@ def train_pipeline(config: dict[str, Any], dataset: dict[str, Any], logger: logg
     if tf_ready:
         result = _train_tensorflow(config, dataset, models_dir, logger)
     else:
+        if not bool(config.get("training", {}).get("allow_stub_training", False)):
+            raise RuntimeError(
+                "TensorFlow is not installed. Install it with: pip install -e '.[ml]' "
+                "(or set training.allow_stub_training=true to train a centroid stub instead)."
+            )
         logger.warning("TensorFlow unavailable; using deterministic centroid-based stub model.")
         result = _train_stub(dataset, models_dir)
     result["duration_s"] = round(perf_counter() - started, 4)

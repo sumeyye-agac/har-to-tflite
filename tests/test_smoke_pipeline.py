@@ -24,6 +24,7 @@ def test_smoke_pipeline_runs_offline(tmp_path: Path) -> None:
                 "training:",
                 "  epochs: 1",
                 "  batch_size: 16",
+                "  allow_stub_training: true",
                 "bench:",
                 "  host:",
                 "    enabled: true",

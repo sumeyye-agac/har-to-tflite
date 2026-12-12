@@ -17,6 +17,7 @@ training:
   batch_size: 32
   validation_split: 0.1
   train_teacher: false
+  allow_stub_training: true
 
 export:
   representative_samples: 32
