@@ -263,6 +263,7 @@ def _load_data_with_failsafe(config: dict[str, Any], logger) -> dict[str, Any]:
             "input_shape": tuple(synth.x_train.shape[1:]),
             "num_classes": int(synth.y_train.max(initial=0) + 1),
             "source": "synthetic_fallback_on_error",
+            "subjects_train": synth.subjects_train,
             "fallback": f"synthetic data used because the dataset failed to load ({exc})",
         }
 

@@ -8,7 +8,8 @@ from typing import Any
 import numpy as np
 
 from h2t.models.registry import build_model
-from h2t.training.metrics import classification_accuracy, history_tail
+from h2t.training.metrics import classification_accuracy, history_tail, macro_f1
+from h2t.training.split import split_by_subject
 from h2t.utils.jsonio import write_json
 from h2t.utils.paths import ensure_dir
 from h2t.utils.reproducibility import set_seed, set_tensorflow_determinism
@@ -54,16 +55,41 @@ def _train_tensorflow(config: dict[str, Any], dataset: dict[str, Any], models_di
         num_classes=int(dataset["num_classes"]),
         learning_rate=learning_rate,
     )
+    subjects = dataset.get("subjects_train")
+    if subjects is None:
+        raise ValueError("Subject ids are needed for the subject-wise validation split, but the dataset has none")
+    train_idx, val_idx = split_by_subject(
+        np.asarray(subjects),
+        float(train_cfg.get("validation_fraction", 0.2)),
+        seed=int(config.get("seed", 1337)),
+    )
+    x_train, y_train = dataset["x_train"][train_idx], dataset["y_train"][train_idx]
+    x_val, y_val = dataset["x_train"][val_idx], dataset["y_train"][val_idx]
+    n_val_subjects = int(np.unique(np.asarray(subjects)[val_idx]).size)
+    logger.info(
+        "Subject-wise split: train=%d windows, validation=%d windows (%d subjects)", len(train_idx), len(val_idx), n_val_subjects
+    )
+
+    import tensorflow as tf
+
+    early_stopping = tf.keras.callbacks.EarlyStopping(
+        monitor="val_loss",
+        patience=int(train_cfg.get("early_stopping_patience", 5)),
+        restore_best_weights=True,
+    )
     history = model.fit(
-        dataset["x_train"],
-        dataset["y_train"],
-        validation_split=float(train_cfg.get("validation_split", 0.1)),
-        epochs=int(train_cfg.get("epochs", 3)),
+        x_train,
+        y_train,
+        validation_data=(x_val, y_val),
+        epochs=int(train_cfg.get("epochs", 50)),
         batch_size=int(train_cfg.get("batch_size", 64)),
+        callbacks=[early_stopping],
         verbose=0,
-        shuffle=False,
     )
     eval_loss, eval_acc = model.evaluate(dataset["x_test"], dataset["y_test"], verbose=0)
+    test_pred = model.predict(dataset["x_test"], verbose=0).argmax(axis=1)
+    test_f1 = macro_f1(dataset["y_test"], test_pred, int(dataset["num_classes"]))
+    val_losses = history.history["val_loss"]
     student_path = models_dir / "student.keras"
     model.save(student_path)
 
@@ -75,6 +101,12 @@ def _train_tensorflow(config: dict[str, Any], dataset: dict[str, Any], models_di
         "student_model_path": str(student_path),
         "eval_loss": float(eval_loss),
         "eval_accuracy": float(eval_acc),
+        "eval_macro_f1": test_f1,
+        "epochs_run": len(val_losses),
+        "best_epoch": int(np.argmin(val_losses)) + 1,
+        "train_windows": int(len(train_idx)),
+        "validation_windows": int(len(val_idx)),
+        "validation_subjects": n_val_subjects,
         "history_tail": history_tail(history),
     }
     return result
@@ -111,5 +143,6 @@ def _train_stub(dataset: dict[str, Any], models_dir: Path) -> dict[str, Any]:
         "student_model_path": str(stub_path),
         "eval_loss": 0.0,
         "eval_accuracy": acc,
+        "eval_macro_f1": macro_f1(y_test, preds, num_classes),
         "history_tail": {"accuracy": acc},
     }

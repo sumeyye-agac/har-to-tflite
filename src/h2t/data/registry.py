@@ -46,7 +46,7 @@ def load_dataset(config: dict[str, Any], logger: logging.Logger) -> dict[str, An
         test_samples=int(synth_cfg.get("test", 256)),
     )
     logger.info("Generated synthetic HAR dataset: train=%s test=%s", synthetic.x_train.shape, synthetic.x_test.shape)
-    return _as_payload(synthetic.x_train, synthetic.y_train, synthetic.x_test, synthetic.y_test, synthetic.source, fallback=fallback)
+    return _as_payload(synthetic.x_train, synthetic.y_train, synthetic.x_test, synthetic.y_test, synthetic.source, subjects_train=synthetic.subjects_train, fallback=fallback)
 
 
 def _as_payload(

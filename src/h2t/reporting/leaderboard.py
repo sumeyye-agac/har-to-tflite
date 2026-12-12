@@ -22,6 +22,7 @@ def update_leaderboard(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "backend": train_metrics.get("backend", "unknown"),
         "eval_accuracy": train_metrics.get("eval_accuracy", 0.0),
+        "eval_macro_f1": train_metrics.get("eval_macro_f1", 0.0),
         "int8_status": int8_status,
         "best_host_ms": best_host if best_host is not None else "",
         "best_android_ms": best_android if best_android is not None else "",
@@ -31,7 +32,7 @@ def update_leaderboard(
     with path.open("a", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
-            fieldnames=["timestamp_utc", "backend", "eval_accuracy", "int8_status", "best_host_ms", "best_android_ms"],
+            fieldnames=["timestamp_utc", "backend", "eval_accuracy", "eval_macro_f1", "int8_status", "best_host_ms", "best_android_ms"],
         )
         if not file_exists:
             writer.writeheader()
