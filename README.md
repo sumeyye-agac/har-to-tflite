@@ -70,7 +70,6 @@ Host benchmark runtime resolution order:
 Extra docs:
 
 - `docs/ARCHITECTURE.md`
-- `CHANGELOG.md`
 
 ## Example output tree
 
