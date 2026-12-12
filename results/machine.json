@@ -1,0 +1,7 @@
+{
+  "cpu": "Apple M3 Pro",
+  "numpy": "2.4.6",
+  "os": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.11.5",
+  "tensorflow": "2.22.0"
+}
