@@ -55,6 +55,7 @@ def export_tflite_variants(
     model = tf.keras.models.load_model(model_path)
     rep_samples = int(config.get("export", {}).get("representative_samples", 128))
     x_rep = dataset["x_train"]
+    seed = int(config.get("seed", 1337))
 
     fp32_path = export_dir / "model_fp32.tflite"
     _convert_and_write(lambda: _converter_from_model(tf, model), fp32_path, "fp32", manifest, logger)
@@ -70,7 +71,7 @@ def export_tflite_variants(
 
     int8_path = export_dir / "model_int8.tflite"
     int8_error = _convert_and_write(
-        lambda: _converter_int8(tf, model, x_rep, rep_samples),
+        lambda: _converter_int8(tf, model, x_rep, rep_samples, seed),
         int8_path,
         "int8",
         manifest,
@@ -101,10 +102,10 @@ def _converter_fp16(tf, model):
     return converter
 
 
-def _converter_int8(tf, model, x_rep, rep_samples):
+def _converter_int8(tf, model, x_rep, rep_samples, seed):
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
-    converter.representative_dataset = lambda: representative_dataset(x_rep, rep_samples)
+    converter.representative_dataset = lambda: representative_dataset(x_rep, rep_samples, seed)
     converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
     converter.inference_input_type = tf.int8
     converter.inference_output_type = tf.int8

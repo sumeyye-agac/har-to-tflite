@@ -16,7 +16,7 @@ from h2t.export.tflite_export import export_tflite_variants
 from h2t.logging_utils import setup_logging
 from h2t.reporting.report import write_summary
 from h2t.training.train import train_pipeline
-from h2t.utils.jsonio import write_json
+from h2t.utils.jsonio import read_json, write_json
 from h2t.utils.paths import ensure_dir
 from h2t.utils.reproducibility import (
     write_effective_config,
@@ -36,7 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("data", parents=[common])
     subparsers.add_parser("train", parents=[common])
-    subparsers.add_parser("export", parents=[common])
+    export = subparsers.add_parser("export", parents=[common])
+    export.add_argument("--reuse-model", action="store_true", help="Do not retrain: export the model saved by the last train run")
     subparsers.add_parser("report", parents=[common])
     subparsers.add_parser("run-all", parents=[common])
 
@@ -47,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     host.add_argument("--threads", type=int, default=None, help="CPU threads")
     host.add_argument("--warmup-runs", type=int, default=None, help="Warmup runs")
     host.add_argument("--num-runs", type=int, default=None, help="Run count")
+    host.add_argument("--reuse-model", action="store_true", help="Do not retrain or export: benchmark the TFLite files of the last export")
 
     android = bench_subparsers.add_parser("android", parents=[common], help="Android benchmark via ADB")
     android.add_argument("--serial", default=None, help="ADB device serial")
@@ -95,7 +97,7 @@ def _dispatch(args: argparse.Namespace, config: dict[str, Any], logger) -> int:
     if command == "train":
         return _run_train(config, logger)
     if command == "export":
-        return _run_export(config, logger)
+        return _run_export(config, logger, reuse_model=args.reuse_model)
     if command == "report":
         return _run_report(config, logger)
     if command == "run-all":
@@ -111,7 +113,7 @@ def _dispatch(args: argparse.Namespace, config: dict[str, Any], logger) -> int:
 def _run_bench_command(args: argparse.Namespace, config: dict[str, Any], logger) -> int:
     if args.bench_command == "host":
         overrides = {"threads": args.threads, "warmup_runs": args.warmup_runs, "num_runs": args.num_runs}
-        return _run_bench_host(config, logger, overrides)
+        return _run_bench_host(config, logger, overrides, reuse_model=args.reuse_model)
     if args.bench_command == "android":
         overrides = {
             "serial": args.serial,
@@ -141,20 +143,30 @@ def _run_train(config: dict[str, Any], logger) -> int:
     return 0
 
 
-def _run_export(config: dict[str, Any], logger) -> int:
+def _read_saved(config: dict[str, Any], filename: str) -> dict[str, Any]:
+    path = Path(config["paths"]["artifacts_dir"]) / filename
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found. Run without --reuse-model first.")
+    return read_json(path)
+
+
+def _run_export(config: dict[str, Any], logger, reuse_model: bool = False) -> int:
     dataset = _load_data_with_failsafe(config, logger)
     _write_data_summary(config, dataset, logger)
-    train_result = train_pipeline(config, dataset, logger)
+    train_result = _read_saved(config, "train_metrics.json") if reuse_model else train_pipeline(config, dataset, logger)
     export_tflite_variants(config, dataset, train_result, logger)
     return 0
 
 
-def _run_bench_host(config: dict[str, Any], logger, overrides: dict[str, Any] | None = None) -> int:
+def _run_bench_host(config: dict[str, Any], logger, overrides: dict[str, Any] | None = None, reuse_model: bool = False) -> int:
     local_cfg = _merge_stage_overrides(config, ["bench", "host"], overrides or {})
     dataset = _load_data_with_failsafe(local_cfg, logger)
-    _write_data_summary(local_cfg, dataset, logger)
-    train_result = train_pipeline(local_cfg, dataset, logger)
-    manifest = export_tflite_variants(local_cfg, dataset, train_result, logger)
+    if reuse_model:
+        manifest = _read_saved(local_cfg, "export_manifest.json")
+    else:
+        _write_data_summary(local_cfg, dataset, logger)
+        train_result = train_pipeline(local_cfg, dataset, logger)
+        manifest = export_tflite_variants(local_cfg, dataset, train_result, logger)
     benchmark_host(local_cfg, dataset, manifest, logger)
     return 0
 
