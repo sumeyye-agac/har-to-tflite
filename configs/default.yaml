@@ -11,14 +11,12 @@ dataset:
 
 model:
   name: tiny_cnn
-  teacher_name: teacher_cnn
   learning_rate: 0.001
 
 training:
   epochs: 3
   batch_size: 64
   validation_split: 0.1
-  train_teacher: false
   allow_stub_training: false
 
 export:

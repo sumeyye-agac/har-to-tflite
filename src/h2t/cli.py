@@ -209,7 +209,6 @@ def _safe_train(config: dict[str, Any], dataset: dict[str, Any], logger) -> dict
             "status": "failed",
             "backend": "none",
             "student_model_path": "",
-            "teacher_model_path": "",
             "eval_loss": 0.0,
             "eval_accuracy": 0.0,
             "reason": str(exc),

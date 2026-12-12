@@ -67,36 +67,12 @@ def _train_tensorflow(config: dict[str, Any], dataset: dict[str, Any], models_di
     student_path = models_dir / "student.keras"
     model.save(student_path)
 
-    teacher_path = None
-    if bool(train_cfg.get("train_teacher", False)):
-        try:
-            teacher = build_model(
-                model_name=model_cfg.get("teacher_name", "teacher_cnn"),
-                input_shape=tuple(dataset["input_shape"]),
-                num_classes=int(dataset["num_classes"]),
-                learning_rate=learning_rate,
-            )
-            teacher.fit(
-                dataset["x_train"],
-                dataset["y_train"],
-                validation_split=float(train_cfg.get("validation_split", 0.1)),
-                epochs=max(1, int(train_cfg.get("epochs", 3))),
-                batch_size=int(train_cfg.get("batch_size", 64)),
-                verbose=0,
-                shuffle=False,
-            )
-            teacher_path = models_dir / "teacher.keras"
-            teacher.save(teacher_path)
-        except Exception as exc:
-            logger.warning("Teacher training failed; continuing without teacher artifact: %s", exc)
-
     result = {
         "status": "ok",
         "backend": "tensorflow",
         "model_name": model_name,
         "train_source": dataset["source"],
         "student_model_path": str(student_path),
-        "teacher_model_path": str(teacher_path) if teacher_path else "",
         "eval_loss": float(eval_loss),
         "eval_accuracy": float(eval_acc),
         "history_tail": history_tail(history),
@@ -133,7 +109,6 @@ def _train_stub(dataset: dict[str, Any], models_dir: Path) -> dict[str, Any]:
         "model_name": "centroid_classifier",
         "train_source": dataset["source"],
         "student_model_path": str(stub_path),
-        "teacher_model_path": "",
         "eval_loss": 0.0,
         "eval_accuracy": acc,
         "history_tail": {"accuracy": acc},
